@@ -87,6 +87,36 @@ def initialize_database() -> None:
                 )
                 """
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS messages (
+                    message_id INTEGER PRIMARY KEY,
+                    member_id INTEGER NOT NULL,
+                    idol_number INTEGER NOT NULL,
+                    speaker TEXT NOT NULL CHECK (speaker IN ('fan', 'idol')),
+                    content TEXT NOT NULL,
+                    photo_url TEXT,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (member_id) REFERENCES members(member_id),
+                    FOREIGN KEY (idol_number) REFERENCES idols(idol_number)
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS photo_requests (
+                    photo_id INTEGER PRIMARY KEY,
+                    member_id INTEGER NOT NULL,
+                    idol_number INTEGER NOT NULL,
+                    korea_day TEXT NOT NULL,
+                    filename TEXT NOT NULL UNIQUE,
+                    status TEXT NOT NULL CHECK (status IN ('pending', 'ready')),
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (member_id) REFERENCES members(member_id),
+                    FOREIGN KEY (idol_number) REFERENCES idols(idol_number)
+                )
+                """
+            )
             connection.executemany(
                 """
                 INSERT OR IGNORE INTO idols (

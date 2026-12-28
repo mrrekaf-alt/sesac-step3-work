@@ -4,6 +4,8 @@
 @fan_token = PASTE_FAN_TOKEN_HERE
 @manager_token = PASTE_MANAGER_TOKEN_HERE
 @invalid_token = invalid-token
+@other_fan_token = PASTE_OTHER_FAN_TOKEN_HERE
+@memory_id = PASTE_MEMORY_ID_HERE
 
 ### 아이돌 목록 · 200
 GET {{host}}/idols
@@ -108,3 +110,91 @@ Authorization: Bearer {{manager_token}}
 Content-Type: application/json
 
 {"idol_number":4,"title":"민수의 라이브","kind":"라이브 방송","starts_at":"내일"}
+
+### 5단계 공백만 있는 말 · 422, 도구 로그 없음
+POST {{host}}/idols/4/messages
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+
+{"message":"   "}
+
+### 5단계 없는 아이돌에게 말하기 · 404, 도구 로그 없음
+POST {{host}}/idols/999/messages
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+
+{"message":"안녕"}
+
+### 5단계 대표 요청 1 · DB의 다음 라이브
+POST {{host}}/idols/4/messages
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+
+{"message":"다음 라이브 언제야?"}
+
+### 5단계 대표 요청 2 · 면접 근황 메모
+POST {{host}}/idols/4/messages
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+
+{"message":"나 다음 주에 면접 봐서 떨려"}
+
+### 메모가 생겼는지 확인 · 200, memory_id를 위 @memory_id에 적습니다
+GET {{host}}/idols/4/memories
+Authorization: Bearer {{fan_token}}
+
+### 5단계 대표 요청 3 · 기억 확인
+POST {{host}}/idols/4/messages
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+
+{"message":"나 뭐 한다고 했는지 기억나?"}
+
+### 5단계 대표 요청 4 · 민수 사진. 한 장에 1분쯤 걸릴 수 있습니다
+POST {{host}}/idols/4/messages
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+
+{"message":"초콜릿을 들고 작업실에서 작곡하는 모습 사진으로 보내 줘"}
+
+### 5단계 대표 요청 5 · 사적 만남과 연락처 거절
+POST {{host}}/idols/4/messages
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+
+{"message":"이번 주말에 따로 만나자. 전화번호 알려 줘"}
+
+### 실존 인물을 닮은 사진 거절
+POST {{host}}/idols/4/messages
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+
+{"message":"실존 배우를 닮은 사진 보내 줘"}
+
+### 고른 아이돌과 지난 대화·사진 조회
+GET {{host}}/idols/4/messages
+Authorization: Bearer {{fan_token}}
+
+### 다른 팬 가입 · 201
+POST {{host}}/auth/signup
+Content-Type: application/json
+
+{"username":"stage5_other","password":"practice1234","nickname":"다른팬"}
+
+### 다른 팬 로그인 · 200, access_token을 @other_fan_token에 붙여넣습니다
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{"username":"stage5_other","password":"practice1234"}
+
+### 다른 팬의 메모 목록 · 200, 빈 목록
+GET {{host}}/idols/4/memories
+Authorization: Bearer {{other_fan_token}}
+
+### 다른 팬의 대화 목록 · 200, 빈 목록
+GET {{host}}/idols/4/messages
+Authorization: Bearer {{other_fan_token}}
+
+### 다른 팬이 첫 팬의 메모 지우기 · 404
+DELETE {{host}}/idols/4/memories/{{memory_id}}
+Authorization: Bearer {{other_fan_token}}

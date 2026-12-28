@@ -60,3 +60,30 @@ def add_schedule(
         (cursor.lastrowid,),
     ).fetchone()
     return dict(row)
+
+
+def find_upcoming_schedules(
+    connection: sqlite3.Connection,
+    idol_number: int,
+    now_korea: str,
+    kind: str | None = None,
+) -> list[dict]:
+    if kind:
+        rows = connection.execute(
+            """
+            SELECT schedule_number, title, kind, starts_at FROM schedules
+            WHERE idol_number = ? AND starts_at >= ? AND kind = ?
+            ORDER BY starts_at LIMIT 10
+            """,
+            (idol_number, now_korea, kind),
+        ).fetchall()
+    else:
+        rows = connection.execute(
+            """
+            SELECT schedule_number, title, kind, starts_at FROM schedules
+            WHERE idol_number = ? AND starts_at >= ?
+            ORDER BY starts_at LIMIT 10
+            """,
+            (idol_number, now_korea),
+        ).fetchall()
+    return [dict(row) for row in rows]

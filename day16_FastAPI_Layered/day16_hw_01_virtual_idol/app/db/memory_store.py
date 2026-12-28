@@ -32,3 +32,19 @@ def delete_memory(
         (member_id, idol_number, memory_id),
     )
     return cursor.rowcount > 0
+
+
+def add_memory(
+    connection: sqlite3.Connection,
+    member_id: int,
+    idol_number: int,
+    content: str,
+    created_at: str,
+) -> None:
+    connection.execute(
+        """
+        INSERT INTO memories (member_id, idol_number, content, created_at)
+        VALUES (?, ?, ?, ?)
+        """,
+        (member_id, idol_number, content, created_at),
+    )

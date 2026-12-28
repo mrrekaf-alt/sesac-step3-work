@@ -31,5 +31,5 @@ def get_idol(connection: sqlite3.Connection, idol_number: int) -> dict | None:
         return None
 
     idol = _to_idol(row)
-    idol["image_url"] = f"/profiles/{idol.pop('image')}"
+    idol["image_url"] = f"/profiles/{idol['image']}"
     return idol

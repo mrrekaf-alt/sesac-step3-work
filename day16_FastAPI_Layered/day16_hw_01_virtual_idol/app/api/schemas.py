@@ -81,6 +81,33 @@ class MemoryListResponse(BaseModel):
     memories: list[MemoryItem]
 
 
+class MessageRequest(BaseModel):
+    message: str = Field(min_length=1)
+
+    @field_validator("message")
+    @classmethod
+    def message_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("말은 비어 있거나 공백만 있을 수 없습니다.")
+        return value
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    photo_url: str | None
+
+
+class MessageItem(BaseModel):
+    speaker: str
+    content: str
+    photo_url: str | None
+    created_at: str
+
+
+class MessageHistoryResponse(BaseModel):
+    messages: list[MessageItem]
+
+
 class ScheduleCreate(BaseModel):
     idol_number: int = Field(gt=0)
     title: str = Field(min_length=1, max_length=100)

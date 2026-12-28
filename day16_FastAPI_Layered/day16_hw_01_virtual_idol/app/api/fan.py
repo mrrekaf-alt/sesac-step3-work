@@ -3,12 +3,46 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from app.api.deps import get_current_member
-from app.api.schemas import MemoryListResponse
-from app.core.deps import get_database
+from app.api.schemas import (
+    ChatResponse,
+    MemoryListResponse,
+    MessageHistoryResponse,
+    MessageRequest,
+)
+from app.core.deps import AgentDep, get_database
+from app.services.chat_service import answer, get_history
 from app.services.fan_service import get_memories, remove_memory
 
 
 router = APIRouter(tags=["팬"])
+
+
+@router.post("/idols/{idol_number}/messages", response_model=ChatResponse)
+def send_message(
+    idol_number: int,
+    request: MessageRequest,
+    agent: AgentDep,
+    member: dict = Depends(get_current_member),
+    connection: sqlite3.Connection = Depends(get_database),
+) -> dict:
+    response = answer(
+        agent, connection, member["member_id"], idol_number, request.message
+    )
+    if response is None:
+        raise HTTPException(status_code=404, detail="아이돌을 찾을 수 없습니다.")
+    return response
+
+
+@router.get("/idols/{idol_number}/messages", response_model=MessageHistoryResponse)
+def read_messages(
+    idol_number: int,
+    member: dict = Depends(get_current_member),
+    connection: sqlite3.Connection = Depends(get_database),
+) -> dict:
+    messages = get_history(connection, member["member_id"], idol_number)
+    if messages is None:
+        raise HTTPException(status_code=404, detail="아이돌을 찾을 수 없습니다.")
+    return {"messages": messages}
 
 
 @router.get("/idols/{idol_number}/memories", response_model=MemoryListResponse)
