@@ -26,7 +26,7 @@ class IdolContext:
 
 @tool
 def find_upcoming_schedules(kind: str, runtime: ToolRuntime[IdolContext]) -> str:
-    """일정을 물으면 답하기 전에 먼저 부릅니다. kind는 '라이브 방송', '팬미팅', '신곡 공개' 또는 전체 일정이면 빈 문자열입니다."""
+    """팬이 일정이나 라이브 시각을 물을 때마다 답하기 전에 반드시 부릅니다. 이전 대화에 같은 답이 있어도 새로 부릅니다. kind는 '라이브 방송', '팬미팅', '신곡 공개' 또는 전체 일정이면 빈 문자열입니다."""
     logger.info("도구 find_upcoming_schedules")
     context = runtime.context
     schedules = schedule_store.find_upcoming_schedules(
