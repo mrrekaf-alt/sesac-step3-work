@@ -53,6 +53,40 @@ def initialize_database() -> None:
                 )
                 """
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS members (
+                    member_id INTEGER PRIMARY KEY,
+                    username TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    nickname TEXT NOT NULL,
+                    role TEXT NOT NULL CHECK (role IN ('fan', 'manager'))
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS sessions (
+                    access_token TEXT PRIMARY KEY,
+                    member_id INTEGER NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (member_id) REFERENCES members(member_id)
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS memories (
+                    memory_id INTEGER PRIMARY KEY,
+                    member_id INTEGER NOT NULL,
+                    idol_number INTEGER NOT NULL,
+                    content TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (member_id) REFERENCES members(member_id),
+                    FOREIGN KEY (idol_number) REFERENCES idols(idol_number)
+                )
+                """
+            )
             connection.executemany(
                 """
                 INSERT OR IGNORE INTO idols (

@@ -1,6 +1,9 @@
 # 버추얼 아이돌 챗봇 API 에 보낼 요청입니다. 서버를 켠 뒤 요청 위의 Send Request 를 누릅니다.
 
 @host = http://127.0.0.1:8000
+@fan_token = PASTE_FAN_TOKEN_HERE
+@manager_token = PASTE_MANAGER_TOKEN_HERE
+@invalid_token = invalid-token
 
 ### 아이돌 목록 · 200
 GET {{host}}/idols
@@ -16,3 +19,92 @@ GET {{host}}/idols/999
 
 ### 잘못된 달 형식 · 422
 GET {{host}}/idols/1/schedules?month=1월
+
+### 팬 가입 · 201
+POST {{host}}/auth/signup
+Content-Type: application/json
+
+{"username":"stage4_fan","password":"practice1234","nickname":"연습팬"}
+
+### 같은 아이디로 다시 가입 · 409
+POST {{host}}/auth/signup
+Content-Type: application/json
+
+{"username":"stage4_fan","password":"practice1234","nickname":"연습팬"}
+
+### 틀린 비밀번호로 로그인 · 401
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{"username":"stage4_fan","password":"wrong-password"}
+
+### 팬 로그인 · 200. 응답의 access_token을 @fan_token에 붙여넣습니다.
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{"username":"stage4_fan","password":"practice1234"}
+
+### 토큰 없이 내 정보 조회 · 401
+GET {{host}}/members/me
+
+### 틀린 토큰으로 내 정보 조회 · 401
+GET {{host}}/members/me
+Authorization: Bearer {{invalid_token}}
+
+### 팬 토큰으로 내 정보 조회 · 200
+GET {{host}}/members/me
+Authorization: Bearer {{fan_token}}
+
+### 토큰 없이 메모 조회 · 401
+GET {{host}}/idols/4/memories
+
+### 팬 메모 조회 · 200, 첫 실행에서는 빈 목록
+GET {{host}}/idols/4/memories
+Authorization: Bearer {{fan_token}}
+
+### 없는 메모 삭제 · 404
+DELETE {{host}}/idols/4/memories/999
+Authorization: Bearer {{fan_token}}
+
+### 팬 토큰으로 일정 등록 · 403
+POST {{host}}/manager/schedules
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+
+{"idol_number":4,"title":"민수의 팬미팅 테스트","kind":"팬미팅","starts_at":"2027-02-15T20:00"}
+
+### 매니저 로그인 · 200. 응답의 access_token을 @manager_token에 붙여넣습니다.
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{"username":"manager","password":"manager1234"}
+
+### 매니저 일정 등록 · 201
+POST {{host}}/manager/schedules
+Authorization: Bearer {{manager_token}}
+Content-Type: application/json
+
+{"idol_number":4,"title":"민수의 팬미팅 테스트","kind":"팬미팅","starts_at":"2027-02-15T20:00"}
+
+### 등록한 민수의 2027년 2월 일정 · 200
+GET {{host}}/idols/4/schedules?month=2027-02
+
+### 같은 아이돌의 같은 시각에 다시 등록 · 409
+POST {{host}}/manager/schedules
+Authorization: Bearer {{manager_token}}
+Content-Type: application/json
+
+{"idol_number":4,"title":"민수의 팬미팅 테스트","kind":"팬미팅","starts_at":"2027-02-15T20:00"}
+
+### 빈 아이디로 가입 · 422
+POST {{host}}/auth/signup
+Content-Type: application/json
+
+{"username":"   ","password":"practice1234","nickname":"연습팬"}
+
+### 잘못된 시각으로 일정 등록 · 422
+POST {{host}}/manager/schedules
+Authorization: Bearer {{manager_token}}
+Content-Type: application/json
+
+{"idol_number":4,"title":"민수의 라이브","kind":"라이브 방송","starts_at":"내일"}

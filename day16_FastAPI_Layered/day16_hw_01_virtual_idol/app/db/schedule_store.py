@@ -36,3 +36,27 @@ def list_schedules(
             (idol_number, start, end),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def add_schedule(
+    connection: sqlite3.Connection,
+    idol_number: int,
+    title: str,
+    kind: str,
+    starts_at: str,
+) -> dict:
+    cursor = connection.execute(
+        """
+        INSERT INTO schedules (idol_number, title, kind, starts_at)
+        VALUES (?, ?, ?, ?)
+        """,
+        (idol_number, title, kind, starts_at),
+    )
+    row = connection.execute(
+        """
+        SELECT schedule_number, idol_number, title, kind, starts_at
+        FROM schedules WHERE schedule_number = ?
+        """,
+        (cursor.lastrowid,),
+    ).fetchone()
+    return dict(row)

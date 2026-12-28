@@ -380,9 +380,9 @@ uv run streamlit run front/app.py    # 화면. http://localhost:8501
 - 최종 결정과 이유: 서버 시작 시 JSON 데이터를 SQLite에 반영하고 요청마다 연결을 열고 닫는 방식으로 정했다. 재시작 때 같은 기본 자료가 중복되지 않도록 번호 기준으로 중복 삽입을 막는다. SQL은 `app/db/`, 조회 규칙은 `app/services/`, HTTP 요청과 응답은 `app/api/`에 둔다.
 
 ### 4단계 회원 가입, 로그인과 매니저 권한
-- Codex 가 추천한 설계와 근거:
-- 알아본 것과 내 의견:
-- 최종 결정과 이유:
+- Codex 가 추천한 설계와 근거: 표준 라이브러리 `hashlib.scrypt`로 회원마다 다른 salt를 사용해 비밀번호를 해시한다. `secrets.token_urlsafe(32)`로 만든 무작위 토큰을 SQLite 세션에 저장하고, 1시간이 지나면 인증하지 않는다. 역할은 DB에서 읽고 매니저 라우터의 공통 의존성에서 확인한다.
+- 알아본 것과 내 의견: [Python scrypt](https://docs.python.org/3.12/library/hashlib.html#hashlib.scrypt)는 salt를 사용하는 비밀번호용 키 유도 함수이고, [Python secrets](https://docs.python.org/3.12/library/secrets.html)는 안전한 무작위 토큰을 만든다. [FastAPI HTTPBearer](https://fastapi.tiangolo.com/reference/security/)로 Bearer 헤더를 읽는다. 저장소의 레이어드 쇼핑몰 예제도 scrypt와 SQLite 세션을 사용해 새 패키지 없이 같은 구조를 적용할 수 있다.
+- 최종 결정과 이유: scrypt와 SQLite 세션 토큰을 선택했다. 가입한 회원은 팬 역할로만 만들고, 매니저는 서버 시작 때 정해진 계정으로 생성한다. 토큰 만료와 역할을 DB에서 확인하면 로그인·팬 메모·매니저 일정 API가 같은 인증 흐름을 쓸 수 있다.
 
 ### 5단계 아이돌과 대화하는 API
 - 하면 안 되는 말과 행동 세 개, 그리면 안 되는 사진 하나:
@@ -408,7 +408,12 @@ uv run streamlit run front/app.py    # 화면. http://localhost:8501
 | 3 | `GET /idols/999` | 404 | 404, 아이돌을 찾을 수 없다는 응답 |
 | 3 | `GET /idols/1/schedules?month=1월` | 422 | 422, `month` 형식 오류 응답 |
 | 3 | `GET /profiles/my_idol.png` | 200 | 200, `image/png` 반환 |
-| 4 | | | |
+| 4 | 팬 가입, 같은 아이디 재가입 | 201, 409 | 201 가입 성공, 409 아이디 중복 |
+| 4 | 틀린 비밀번호 로그인, 토큰 없는·틀린 토큰 `/members/me` | 401, 401, 401 | 401 아이디 또는 비밀번호 오류, 401 로그인 필요, 401 토큰 오류 |
+| 4 | 팬 토큰으로 `/members/me`, 메모 조회·없는 메모 삭제 | 200, 200, 404 | 200 팬 정보, 200 빈 메모 목록, 404 메모 없음 |
+| 4 | 팬 토큰으로 매니저 일정 등록 | 403 | 403 매니저 권한 필요 |
+| 4 | 매니저 일정 등록, 일정 목록 조회, 같은 일정 다시 등록 | 201, 200, 409 | 201 등록 성공, 200 일정 목록에 포함, 409 같은 시각 일정 중복 |
+| 4 | 빈 아이디 가입, 일정 시각에 `내일` 입력 | 422, 422 | 422 값이 비었거나 공백뿐임, 422 `starts_at` 형식 오류 |
 | 5 | | | |
 
 - 예상과 달랐던 요청과 고친 방법:
