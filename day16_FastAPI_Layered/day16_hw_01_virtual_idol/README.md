@@ -375,9 +375,9 @@ uv run streamlit run front/app.py    # 화면. http://localhost:8501
 - 직접 검토해 찾은 문제와 고친 곳:
 
 ### 3단계 아이돌 프로필과 일정을 조회하는 API
-- Codex 가 추천한 설계와 근거:
-- 알아본 것과 내 의견:
-- 최종 결정과 이유:
+- Codex 가 추천한 설계와 근거: 서버가 시작할 때 FastAPI `lifespan`에서 JSON 자료를 SQLite에 반영하고, 공용 의존성으로 요청마다 DB 연결을 제공하며, SQL·서비스 규칙·HTTP 처리를 각 계층에 나눈다. SQL을 데이터 접근 계층에 모으고 요청별 연결을 닫으면 API 함수가 단순해지고 전역 DB 연결을 공유하지 않는다.
+- 알아본 것과 내 의견: [FastAPI lifespan](https://fastapi.tiangolo.com/advanced/lifespan/)은 서버 시작·종료 작업을 맡고, [APIRouter](https://fastapi.tiangolo.com/reference/apirouter/)는 관련 주소를 묶는다. [StaticFiles](https://fastapi.tiangolo.com/tutorial/static-files/)로 프로필 파일을 주소로 제공한다. Python 3.12 [sqlite3 문서](https://docs.python.org/3.12/library/sqlite3.html)에 따르면 연결의 `with`는 트랜잭션을 처리하지만 연결을 닫지는 않으며, `check_same_thread` 기본값은 `True`다. `False`면 다른 스레드에서도 쓸 수 있지만 쓰기 작업은 직렬화가 필요할 수 있다.
+- 최종 결정과 이유: 서버 시작 시 JSON 데이터를 SQLite에 반영하고 요청마다 연결을 열고 닫는 방식으로 정했다. 재시작 때 같은 기본 자료가 중복되지 않도록 번호 기준으로 중복 삽입을 막는다. SQL은 `app/db/`, 조회 규칙은 `app/services/`, HTTP 요청과 응답은 `app/api/`에 둔다.
 
 ### 4단계 회원 가입, 로그인과 매니저 권한
 - Codex 가 추천한 설계와 근거:
@@ -402,7 +402,12 @@ uv run streamlit run front/app.py    # 화면. http://localhost:8501
 
 | 단계 | 보낸 요청 | 예상한 상태 코드 | 받은 상태 코드와 응답 |
 |---|---|---|---|
-| 3 | | | |
+| 3 | `GET /idols` | 200 | 200, 아이돌 4명 목록에 민수가 포함됨 |
+| 3 | `GET /idols/4` | 200 | 200, 민수 프로필과 `/profiles/my_idol.png` 반환 |
+| 3 | `GET /idols/1/schedules?month=2027-01` | 200 | 200, 온라인 팬미팅·편지 읽어 주는 밤 두 일정 반환 |
+| 3 | `GET /idols/999` | 404 | 404, 아이돌을 찾을 수 없다는 응답 |
+| 3 | `GET /idols/1/schedules?month=1월` | 422 | 422, `month` 형식 오류 응답 |
+| 3 | `GET /profiles/my_idol.png` | 200 | 200, `image/png` 반환 |
 | 4 | | | |
 | 5 | | | |
 
