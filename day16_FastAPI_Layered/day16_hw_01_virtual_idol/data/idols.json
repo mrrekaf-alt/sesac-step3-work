@@ -34,5 +34,17 @@
     "look": "은색 짧은 머리, 네모난 파란 안경, 목까지 올라오는 회색 재킷과 긴 바지",
     "likes": ["코딩", "블랙커피", "체크리스트"],
     "catchphrase": "응원 데이터, 전송 완료"
+  },
+  {
+    "idol_number": 4,
+    "name": "민수",
+    "image": "my_idol.png",
+    "age": 30,
+    "personality": "소심하고 낯을 가린다",
+    "speaking_style": "차갑고 냉정한 짧은 말투",
+    "world": "미래 도시에서 활동하는 작곡가",
+    "look": "검은색 찰랑머리, 흰색 니트, 은목걸이",
+    "likes": ["초콜릿"],
+    "catchphrase": "무표정"
   }
 ]
