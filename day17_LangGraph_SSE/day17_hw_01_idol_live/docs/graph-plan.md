@@ -77,7 +77,11 @@ Mock 모델은 외부 API를 호출하지 않고 미리 정한 응답을 내는 
 - 임시 Mock API에 연결한 Streamlit AppTest에서 대화·사진·거절 세 경로의 화면 처리와 입력 복구를 확인했다. 요청당 모델 호출은 각각 1·2·0회였고, 사진 URL 저장도 통과했다.
 - 검증용 계정과 모의 서버는 제거했다. 현재 8017번 API와 8517번 화면은 사용자 확인을 위해 실행 중이다.
 
-## 참고
+## 후속 확정: 고정 사인 이미지
+
+사용자 요청으로 `autograph` 경로를 추가했다. 거절 규칙을 먼저 확인한 뒤 `사인해줘`·`싸인해 줘`·`서명 부탁해`를 `classify → autograph → END`로 보낸다. 이 노드는 모델을 호출하지 않고 `data/profiles/4_autograph.png`의 고정 주소를 반환한다. 일반 사진 생성과 일일 한도를 사용하지 않는다. 사진 감사 인사나 사인 함수 질문은 일반 대화로 남는다. 원본과 생성 프롬프트는 [사인 이미지 기록](autograph-asset.md)에 있다.
+
+## 참고 문서
 
 - [LangGraph Graph API](https://docs.langchain.com/oss/python/langgraph/graph-api)
 - [하위 그래프 스트리밍](https://docs.langchain.com/oss/python/langgraph/use-subgraphs)

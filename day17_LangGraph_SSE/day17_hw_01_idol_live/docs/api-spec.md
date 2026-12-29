@@ -73,6 +73,9 @@
 | `find_upcoming_schedules` | 일정을 찾고 있습니다 |
 | `remember_fan_detail` | 이야기를 기억하고 있습니다 |
 | `send_photo` | 사진을 그리고 있습니다 |
+| `send_autograph` | 사인 이미지를 준비하고 있습니다 |
+
+사인 요청은 `classify → autograph` 전용 경로에서 고정 파일을 반환합니다. 현재 민수의 파일은 `/profiles/4_autograph.png`이며, 반복 요청에도 같은 파일을 사용합니다. 사인 전송은 모델·사진 생성기를 호출하지 않고 하루 사진 세 장 한도에도 포함하지 않습니다. JSON 대화 API도 같은 주소를 `photo_url`에 반환하며, 기존 대화 보기에서도 이미지를 다시 표시합니다.
 
 ### 요청 검증과 상태 코드
 
@@ -138,6 +141,24 @@ event: done
 data: {"photo_url":"/photos/random-name.png"}
 
 ```
+
+#### 사인 부탁: `{"message":"사인해줘"}`
+
+`사인해 줘`, `싸인해 줘`, `서명 부탁해`도 같은 고정 이미지 요청으로 처리합니다. 일반 사진 한도를 소진해도 받을 수 있습니다.
+
+```text
+event: status
+data: {"tool":"send_autograph","message":"사인 이미지를 준비하고 있습니다"}
+
+event: token
+data: {"text":"사인 보냈어."}
+
+event: done
+data: {"photo_url":"/profiles/4_autograph.png"}
+
+```
+
+사인 파일이 준비되지 않은 아이돌은 준비되지 않았다는 안내와 `done(photo_url: null)`을 반환합니다. 새 사인을 생성하거나 일반 사진 한도를 차감하지 않습니다.
 
 ### 연결과 예외 처리
 

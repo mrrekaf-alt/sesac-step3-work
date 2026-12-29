@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from langchain.tools import ToolRuntime, tool
 
 from app.agents.photo import generate_scene_photo, scene_is_blocked
+from app.core.config import PROFILES_DIR
 from app.db import memory_store, photo_store, schedule_store
 
 
@@ -28,6 +29,20 @@ class IdolContext:
 def _photo_failure(context: IdolContext, informal: str, polite: str) -> str:
     context.photo_error = polite if "존댓말" in context.profile["speaking_style"] else informal
     return context.photo_error
+
+
+def send_autograph(context: IdolContext) -> str:
+    """저장된 사인 이미지를 재사용합니다. 사진 생성과 일일 한도를 사용하지 않습니다."""
+    filename = f"{context.idol_number}_autograph.png"
+    if not (PROFILES_DIR / filename).is_file():
+        return _photo_failure(
+            context,
+            "아직 준비된 사인 이미지가 없어.",
+            "아직 준비된 사인 이미지가 없습니다.",
+        )
+    context.photo_url = f"/profiles/{filename}"
+    context.photo_error = None
+    return "사인 이미지를 보냈습니다." if "존댓말" in context.profile["speaking_style"] else "사인 보냈어."
 
 
 @tool

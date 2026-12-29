@@ -116,6 +116,7 @@ data: {"photo_url":null}
           <tr><td><code>find_upcoming_schedules</code></td><td>일정을 찾고 있습니다</td></tr>
           <tr><td><code>remember_fan_detail</code></td><td>이야기를 기억하고 있습니다</td></tr>
           <tr><td><code>send_photo</code></td><td>사진을 그리고 있습니다</td></tr>
+          <tr><td><code>send_autograph</code></td><td>사인 이미지를 준비하고 있습니다</td></tr>
         </tbody></table>
         <div class="timeline">
           <p><b>① 응답을 열기 전</b> 요청 본문·로그인·아이돌을 확인합니다. 실패하면 JSON 오류 응답으로 끝냅니다.</p>
@@ -133,7 +134,7 @@ data: {"photo_url":null}
         <details><summary>연결·예외 처리에서 알아둘 점</summary>
           <p>이벤트를 보낸 뒤에는 HTTP 상태 코드를 바꿀 수 없습니다. 중간에 연결이 끊기거나 생성이 실패해 <code>done</code>이 오지 않으면 화면은 완료로 처리하지 않습니다. 심화 2에서 확정한 <code>error</code>로 실패를 알리며 <code>done</code>과 함께 보내지 않습니다.</p>
           <p>정상 완료 전에 요청이 끊기면 대화·사진이 저장되지 않을 수 있습니다. 같은 메시지의 자동 재전송이나 중단 지점부터 이어 받기는 이번 명세에 포함하지 않습니다.</p>
-          <p>사진은 기존 하루 한도·금지 요청 규칙을 따릅니다. 한도나 생성 실패로 사진을 받지 못하면 그 사실을 글로 알리고 <code>done</code>의 <code>photo_url</code>은 <code>null</code>입니다.</p>
+          <p>일반 사진은 기존 하루 한도·금지 요청 규칙을 따릅니다. 한도나 생성 실패로 사진을 받지 못하면 그 사실을 글로 알리고 <code>done</code>의 <code>photo_url</code>은 <code>null</code>입니다. 고정 사인 이미지는 한도에서 제외합니다.</p>
           <p>서버의 연결 유지용 주석 줄(<code>:</code>로 시작)은 화면용 이벤트가 아니므로 무시합니다. 한 팬의 사진 작업 때문에 다른 팬의 대화가 멈추지 않아야 하며, 동시 요청 검증은 3단계에서 합니다.</p>
         </details>
         <p class="hint">근거: <a href="https://fastapi.tiangolo.com/tutorial/server-sent-events/" target="_blank" rel="noopener">FastAPI 공식 SSE 문서</a> · <a href="https://fastapi.tiangolo.com/reference/sse/" target="_blank" rel="noopener">ServerSentEvent 참고 문서</a>. 저장소의 FastAPI 0.168.3에서 <code>fastapi.sse</code> 제공을 확인했습니다.</p>
@@ -181,6 +182,21 @@ event: done
 data: {"photo_url":"/photos/random-name.png"}
 </pre><p class="hint">사진 생성 대기는 설명용이며 별도 이벤트가 아닙니다. <code>status</code>가 전달된 후 사진을 생성합니다. 사진 URL은 <code>done</code>으로 전달합니다.</p>
       </article>
+    </section>
+
+    <section class="panel" id="autograph">
+      <h2>고정 사인 이미지</h2>
+      <p><code>사인해줘</code>·<code>싸인해 줘</code>·<code>서명 부탁해</code>는 전용 autograph 경로로 처리합니다. 민수의 <code>/profiles/4_autograph.png</code> 한 장을 계속 재사용하며 모델·이미지 생성기를 부르거나 일반 사진 한도를 차감하지 않습니다. JSON 대화 API도 같은 URL을 반환합니다.</p>
+      <pre>event: status
+data: {"tool":"send_autograph","message":"사인 이미지를 준비하고 있습니다"}
+
+event: token
+data: {"text":"사인 보냈어."}
+
+event: done
+data: {"photo_url":"/profiles/4_autograph.png"}
+</pre>
+      <p>일반 사진을 세 장 받은 뒤에도 사인 이미지를 받을 수 있습니다. 사인 파일이 없는 아이돌은 준비되지 않았다는 안내와 <code>photo_url: null</code>을 반환합니다.</p>
     </section>
 
     <section class="route review" id="error-event">

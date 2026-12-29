@@ -17,6 +17,7 @@ TOOL_STATUS = {
     "find_upcoming_schedules": "일정을 찾고 있습니다",
     "remember_fan_detail": "이야기를 기억하고 있습니다",
     "send_photo": "사진을 그리고 있습니다",
+    "send_autograph": "사인 이미지를 준비하고 있습니다",
 }
 
 
@@ -136,11 +137,16 @@ def stream_answer(
                     if not part["ns"]:
                         classification = part["data"].get("classify")
                         if classification:
-                            photo_requested = classification["route"] == "photo"
-                        # 거절 노드의 고정 답변만 전송하고, 상위 그래프의 복사된 결과는 건너뜁니다.
-                        refusal = part["data"].get("refuse")
-                        if refusal:
-                            text = refusal["messages"][-1].text
+                            photo_requested = classification["route"] in ("photo", "autograph")
+                            if classification["route"] == "autograph":
+                                yield "status", {
+                                    "tool": "send_autograph",
+                                    "message": TOOL_STATUS["send_autograph"],
+                                }
+                        # 고정 답변만 전송하고, 상위 그래프의 복사된 모델 결과는 건너뜁니다.
+                        fixed_response = part["data"].get("refuse") or part["data"].get("autograph")
+                        if fixed_response:
+                            text = fixed_response["messages"][-1].text
                             reply_parts.append(text)
                             yield "token", {"text": text}
                         continue
