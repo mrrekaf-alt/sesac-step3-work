@@ -86,6 +86,14 @@ def stream_message(idol_number: int, message: str, token: str) -> Iterator[tuple
                             valid = isinstance(data.get("message"), str) and isinstance(data.get("tool"), str)
                         elif event == "token":
                             valid = isinstance(data.get("text"), str) and bool(data["text"])
+                        elif event == "error":
+                            if (
+                                data.get("code") == "stream_failed"
+                                and isinstance(data.get("message"), str)
+                                and data["message"]
+                            ):
+                                raise APIError(None, data["message"])
+                            raise ValueError("오류 이벤트 필드 형식 오류")
                         elif event == "done":
                             valid = "photo_url" in data and (data["photo_url"] is None or isinstance(data["photo_url"], str))
                         else:

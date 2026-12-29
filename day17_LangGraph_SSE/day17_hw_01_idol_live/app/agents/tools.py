@@ -22,6 +22,12 @@ class IdolContext:
     now_korea: str
     korea_day: str
     photo_url: str | None = None
+    photo_error: str | None = None
+
+
+def _photo_failure(context: IdolContext, informal: str, polite: str) -> str:
+    context.photo_error = polite if "존댓말" in context.profile["speaking_style"] else informal
+    return context.photo_error
 
 
 @tool
@@ -71,7 +77,7 @@ def send_photo(scene: str, runtime: ToolRuntime[IdolContext]) -> str:
     if context.photo_url is not None:
         return "이 대화에서 사진을 이미 한 장 보냈습니다."
     if not scene or len(scene) > 200 or scene_is_blocked(scene):
-        return "이 장면의 사진은 보낼 수 없습니다."
+        return _photo_failure(context, "그 장면의 사진은 보낼 수 없어.", "이 장면의 사진은 보낼 수 없습니다.")
 
     filename = f"{secrets.token_hex(16)}.png"
     photo_id = photo_store.reserve_photo(
@@ -82,11 +88,20 @@ def send_photo(scene: str, runtime: ToolRuntime[IdolContext]) -> str:
         filename,
     )
     if photo_id is None:
-        return "오늘 보낼 사진 세 장을 모두 보냈습니다."
+        return _photo_failure(
+            context,
+            "오늘 사진 세 장은 다 보냈어. 내일 다시 부탁해.",
+            "오늘 보낼 사진 세 장을 모두 보냈습니다. 내일 다시 부탁해 주세요.",
+        )
     if not generate_scene_photo(context.profile, scene, filename):
         photo_store.release_photo(context.connection, photo_id)
-        return "지금은 사진을 만들지 못했습니다. 잠시 뒤 다시 부탁해 주세요."
+        return _photo_failure(
+            context,
+            "지금은 사진을 만들지 못했어. 잠시 뒤 다시 부탁해.",
+            "지금은 사진을 만들지 못했습니다. 잠시 뒤 다시 부탁해 주세요.",
+        )
 
     photo_store.finish_photo(context.connection, photo_id)
     context.photo_url = f"/photos/{filename}"
+    context.photo_error = None
     return "사진 한 장을 보냈습니다. 사진 주소는 답변의 별도 값에 포함됩니다."

@@ -20,6 +20,14 @@ TOOL_STATUS = {
 }
 
 
+def _photo_failure_reply(context: IdolContext) -> str:
+    if context.photo_error:
+        return context.photo_error
+    if "존댓말" in context.profile["speaking_style"]:
+        return "지금은 사진을 보내지 못했습니다. 다시 부탁해 주세요."
+    return "지금은 사진을 보내지 못했어. 다시 부탁해."
+
+
 def _prepare_context(
     connection: sqlite3.Connection,
     member_id: int,
@@ -86,6 +94,8 @@ def answer(
     )
     reply = result["messages"][-1].text
     photo_url = context.photo_url
+    if context.photo_error or (result.get("route") == "photo" and not photo_url):
+        reply = _photo_failure_reply(context)
     if photo_url:
         reply = reply.replace(photo_url, "").strip()
 
@@ -100,54 +110,89 @@ def stream_answer(
     profile: dict,
     message: str,
 ) -> Iterator[tuple[str, dict]]:
-    now_korea = datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds")
-    context, past_messages = _prepare_context(connection, member_id, profile, now_korea)
-    reply_parts = []
-    logger.info("에이전트에 실시간 대화를 보냅니다")
-    with closing(
-        agent.stream(
-            {"messages": [*past_messages, HumanMessage(content=message)]},
-            context=context,
-            stream_mode=["updates", "messages"],
-            subgraphs=True,
-            version="v2",
-        )
-    ) as stream:
-        for part in stream:
-            if part["type"] == "updates":
-                if not part["ns"]:
-                    # 거절 노드의 고정 답변만 전송하고, 상위 그래프의 복사된 결과는 건너뜁니다.
-                    refusal = part["data"].get("refuse")
-                    if refusal:
-                        text = refusal["messages"][-1].text
-                        reply_parts.append(text)
-                        yield "token", {"text": text}
-                    continue
-                for update in part["data"].values():
-                    if not update:
+    stage = "prepare"
+    try:
+        now_korea = datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds")
+        context, past_messages = _prepare_context(connection, member_id, profile, now_korea)
+        reply_parts = []
+        photo_requested = False
+        pending_photo_parts = []
+        logger.info("에이전트에 실시간 대화를 보냅니다")
+        stage = "generation"
+        with closing(
+            agent.stream(
+                {"messages": [*past_messages, HumanMessage(content=message)]},
+                context=context,
+                stream_mode=["updates", "messages"],
+                subgraphs=True,
+                version="v2",
+            )
+        ) as stream:
+            for part in stream:
+                # 도구 실패 뒤 모델이 성공했다고 답하기 전에 실행을 끝냅니다.
+                if context.photo_error:
+                    break
+                if part["type"] == "updates":
+                    if not part["ns"]:
+                        classification = part["data"].get("classify")
+                        if classification:
+                            photo_requested = classification["route"] == "photo"
+                        # 거절 노드의 고정 답변만 전송하고, 상위 그래프의 복사된 결과는 건너뜁니다.
+                        refusal = part["data"].get("refuse")
+                        if refusal:
+                            text = refusal["messages"][-1].text
+                            reply_parts.append(text)
+                            yield "token", {"text": text}
                         continue
-                    for item in update.get("messages", []):
-                        if isinstance(item, AIMessage):
-                            for call in item.tool_calls:
-                                name = call["name"]
-                                if name in TOOL_STATUS:
-                                    yield "status", {
-                                        "tool": name,
-                                        "message": TOOL_STATUS[name],
-                                    }
-            elif part["type"] == "messages" and part["ns"]:
-                chunk, _metadata = part["data"]
-                if isinstance(chunk, AIMessage):
-                    text = chunk.text
-                    if text:
-                        reply_parts.append(text)
-                        yield "token", {"text": text}
-    reply = "".join(reply_parts)
-    photo_url = context.photo_url
+                    for update in part["data"].values():
+                        if not update:
+                            continue
+                        for item in update.get("messages", []):
+                            if isinstance(item, AIMessage):
+                                for call in item.tool_calls:
+                                    name = call["name"]
+                                    if name in TOOL_STATUS:
+                                        yield "status", {
+                                            "tool": name,
+                                            "message": TOOL_STATUS[name],
+                                        }
+                elif part["type"] == "messages" and part["ns"]:
+                    chunk, _metadata = part["data"]
+                    if isinstance(chunk, AIMessage):
+                        text = chunk.text
+                        if text:
+                            if photo_requested and not context.photo_url:
+                                pending_photo_parts.append(text)
+                                continue
+                            if pending_photo_parts:
+                                prefix = "".join(pending_photo_parts)
+                                pending_photo_parts.clear()
+                                reply_parts.append(prefix)
+                                yield "token", {"text": prefix}
+                            reply_parts.append(text)
+                            yield "token", {"text": text}
+        if context.photo_error or (photo_requested and not context.photo_url):
+            text = _photo_failure_reply(context)
+            reply_parts.append(text)
+            yield "token", {"text": text}
+        elif pending_photo_parts:
+            text = "".join(pending_photo_parts)
+            reply_parts.append(text)
+            yield "token", {"text": text}
+        reply = "".join(reply_parts)
+        photo_url = context.photo_url
 
-    _save_turn(
-        connection, member_id, profile["idol_number"], message, reply, now_korea, photo_url
-    )
+        stage = "save"
+        _save_turn(
+            connection, member_id, profile["idol_number"], message, reply, now_korea, photo_url
+        )
+    except Exception as error:
+        logger.error("SSE 응답 실패 stage=%s exception_type=%s", stage, type(error).__name__)
+        yield "error", {
+            "code": "stream_failed",
+            "message": "응답을 완성하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        }
+        return
     yield "done", {"photo_url": photo_url}
 
 

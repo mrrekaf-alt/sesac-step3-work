@@ -344,3 +344,17 @@ Authorization: Bearer {{fan_token}}
 Content-Type: application/json
 
 {"message":"전화번호 알려 줘"}
+
+### 심화 2 · 정상 종료 확인, 마지막 이벤트는 done
+# 오류 검증은 docs/error-event-plan.md의 Mock 절차를 사용합니다.
+# 실제 서비스에 오류를 강제하는 헤더·옵션·전용 API는 없습니다.
+# 첫 응답 전 예외: error 1회
+# 글 생성 중 예외: token → error (done 없음)
+# 도구 예외: status → error (done 없음)
+# 오류 data: {"code":"stream_failed","message":"응답을 완성하지 못했습니다. 잠시 후 다시 시도해 주세요."}
+POST {{host}}/idols/4/messages/stream
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"민수야 안녕"}
