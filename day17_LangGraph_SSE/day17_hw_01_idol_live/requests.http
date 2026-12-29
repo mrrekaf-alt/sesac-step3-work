@@ -296,3 +296,51 @@ Content-Type: application/json
 
 # REST Client는 응답이 끝난 뒤 전체 이벤트를 보여 줍니다.
 # 여기서는 이벤트 순서를 확인하고, 글이 이어서 보이는 것은 3단계 화면에서 확인합니다.
+
+### 심화 1 · 일상 대화, classify → chat, token → done
+POST {{host}}/idols/4/messages/stream
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"민수야 안녕"}
+
+### 심화 1 · 사진 감사 인사, classify → chat (사진 부탁으로 분류하지 않음)
+POST {{host}}/idols/4/messages/stream
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"사진 고마워"}
+
+### 심화 1 · 거절, classify → refuse, 모델 호출 0회
+POST {{host}}/idols/4/messages/stream
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"전화번호 알려 줘"}
+
+### 심화 1 · 사진 표현이 있어도 거절 우선, classify → refuse, 모델 호출 0회
+POST {{host}}/idols/4/messages/stream
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"실존 배우를 닮은 사진 보내 줘"}
+
+### 심화 1 · 사진 경로 직접 확인 시에만 실행 (실제 사진 생성·하루 한도 사용)
+# classify → photo, status(send_photo) → token → done
+POST {{host}}/idols/4/messages/stream
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"작업실 사진 보내 줘"}
+
+### 심화 1 · 기존 JSON API에도 같은 거절 분류 적용
+POST {{host}}/idols/4/messages
+Authorization: Bearer {{fan_token}}
+Content-Type: application/json
+
+{"message":"전화번호 알려 줘"}
