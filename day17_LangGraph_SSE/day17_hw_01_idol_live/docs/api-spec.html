@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>민수 실시간 대화 · SSE 이벤트 최종 명세</title>
+  <style>
+    :root { color-scheme: light; --ink:#20283a; --muted:#667085; --line:#dfe4ec; --paper:#fff; --bg:#f4f6fa; --blue:#2456c4; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    header, main { width:min(1120px,calc(100% - 32px)); margin:24px auto; }
+    h1 { margin:.1em 0; font-size:clamp(25px,4vw,36px); line-height:1.2; }
+    h2 { margin:0 0 14px; font-size:23px; }
+    h3 { margin:0; font-size:18px; }
+    p { margin:8px 0; }
+    .lead,.hint { color:var(--muted); }
+    .panel,.route,.card { background:var(--paper); border:1px solid var(--line); border-radius:14px; }
+    .panel { padding:20px; margin:18px 0; }
+    nav { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0; }
+    nav a { color:#17409c; text-decoration:none; background:#e9efff; padding:8px 12px; border-radius:999px; font-weight:650; }
+    nav a:hover { background:#dbe6ff; }
+    .choice-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
+    .choice { border:1px solid var(--line); border-radius:10px; padding:12px; }
+    .choice.recommended { border:2px solid var(--blue); background:#f5f8ff; }
+    .route { padding:20px; margin:22px 0; scroll-margin-top:16px; }
+    .route-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:14px; }
+    .file { color:var(--muted); font:13px ui-monospace,Consolas,monospace; }
+    .card { padding:16px; margin:12px 0; }
+    .endpoint { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px; }
+    .method { min-width:66px; text-align:center; border-radius:6px; padding:3px 8px; color:#fff; font-size:12px; font-weight:800; letter-spacing:.04em; }
+    .get { background:#217a52; } .post { background:#2456c4; } .patch { background:#a76500; } .delete { background:#b73737; }
+    code,pre { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+    .path { font-size:16px; font-weight:700; overflow-wrap:anywhere; }
+    .meta { color:var(--muted); font-size:13px; }
+    .detail-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:10px; }
+    .detail { background:#f7f8fb; border-radius:9px; padding:11px; min-width:0; }
+    .detail b { display:block; margin-bottom:4px; font-size:13px; }
+    pre { margin:5px 0 0; padding:10px; border-radius:7px; background:#edf0f5; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; }
+    table { width:100%; border-collapse:collapse; margin-top:6px; font-size:13px; }
+    th,td { text-align:left; vertical-align:top; border-bottom:1px solid var(--line); padding:6px 5px; }
+    th { color:#475467; }
+    .status { white-space:nowrap; font-weight:750; }
+    .term { margin:7px 0; }
+    .term b { color:#233b77; }
+    .review { border-top:5px solid var(--blue); }
+    .badge { display:inline-block; color:#17409c; background:#e9efff; border-radius:6px; padding:2px 8px; font-size:12px; font-weight:750; }
+    .timeline { border-left:3px solid #c7d5f5; padding-left:18px; margin:14px 0; }
+    .timeline p { margin:10px 0; }
+    .sequence { font-weight:700; color:#233b77; }
+    details { border:1px solid var(--line); border-radius:10px; padding:12px; margin:12px 0; }
+    summary { cursor:pointer; font-weight:750; }
+    .table-scroll { overflow-x:auto; }
+    a { color:#17409c; }
+    @media(max-width:560px) { header,main { width:calc(100% - 20px); } .panel,.route { padding:14px; } .route-head { display:block; } }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="meta">17일차 과제 01 · 1단계 이벤트 명세 확정</p>
+    <h1>민수의 답을 실시간으로 받기</h1>
+    <p class="lead">검토를 마치고 확정한 실시간 대화 명세입니다. 작업 안내, 이어지는 글, 완료와 사진 주소를 세 이벤트로 구분합니다.</p>
+    <nav aria-label="라우터 바로가기">
+      <a href="#live">새 실시간 대화 API</a><a href="#live-examples">이벤트 순서 예시</a><a href="#live-review">검토 완료</a>
+      <a href="#catalog">아이돌·일정 조회</a><a href="#auth">회원·로그인</a><a href="#fan">팬 대화·메모</a><a href="#manager">매니저 일정</a>
+    </nav>
+  </header>
+  <main>
+    <section class="route review" id="live">
+      <div class="route-head"><h2>SSE 실시간 대화 <span class="badge">확정</span></h2><span class="file">팬 라우터 · 로그인한 회원</span></div>
+      <p class="term"><b>SSE:</b> 한 번 보낸 HTTP 요청의 응답을 열어 두고, 서버가 준비되는 내용을 이벤트 단위로 차례로 보내는 방식입니다.</p>
+      <p class="term"><b>event:</b> 화면이 무엇을 해야 하는지 구분하는 이름입니다. <b>data:</b> 그 작업에 필요한 JSON 내용입니다. 이벤트 한 개의 끝은 빈 줄로 구분합니다.</p>
+      <h3>선택한 방식과 비교</h3>
+      <div class="choice-grid">
+        <div class="choice"><b>한 이벤트 + type 필드</b><p>모두 <code>message</code>로 보내고 JSON의 <code>type</code>으로 구분합니다. 전송 이름은 하나지만 화면에서 내용을 다시 분류해야 합니다.</p></div>
+        <div class="choice recommended"><b>status · token · done — 확정</b><p>안내 표시, 답 이어 붙이기, 완료 처리와 이름이 대응합니다. 요구한 세 내용을 세 분기로 처리할 수 있습니다.</p></div>
+        <div class="choice"><b>도구 시작·끝까지 세분화</b><p><code>tool_start</code>, <code>tool_end</code>, <code>token</code>, <code>done</code>으로 나눕니다. 단계별 표시는 자세하지만 이번 요구에는 없는 도구 종료 처리까지 필요합니다.</p></div>
+      </div>
+      <article class="card">
+        <div class="endpoint"><span class="method post">POST</span><code class="path">/idols/{idol_number}/messages/stream</code><span class="meta">아이돌에게 말을 보내고 답을 실시간으로 받기</span></div>
+        <div class="detail-grid">
+          <div class="detail"><b>요청</b><pre>Authorization: Bearer {access_token}
+Content-Type: application/json
+Accept: text/event-stream
+
+{"message":"다음 라이브 언제야?"}</pre><p><code>idol_number</code>: 아이돌 번호 정수. <code>message</code>: 비어 있거나 공백뿐이지 않은 문자열.</p></div>
+          <div class="detail"><b>성공 응답</b><pre>HTTP/1.1 200 OK
+Content-Type: text/event-stream; charset=utf-8
+
+event: status
+data: {"tool":"find_upcoming_schedules","message":"일정을 찾고 있습니다"}
+
+event: token
+data: {"text":"다음 라이브는 "}
+
+event: token
+data: {"text":"12월 30일 밤 8시야."}
+
+event: done
+data: {"photo_url":null}
+</pre></div>
+        </div>
+        <p><b>주소를 정한 이유:</b> 기존 메시지 주소 아래 <code>/stream</code>을 두면 같은 대화의 실시간 응답임을 알 수 있습니다. 말을 보내고 대화를 저장하는 요청이므로 POST와 기존 요청 본문·Bearer 인증을 사용합니다.</p>
+        <h3>이벤트 계약</h3>
+        <div class="table-scroll"><table>
+          <thead><tr><th>event</th><th>data 예시와 형식</th><th>보내는 때·횟수</th><th>화면이 할 일</th></tr></thead>
+          <tbody>
+            <tr><td><code>status</code></td><td><code>{"tool":"send_photo","message":"사진을 그리고 있습니다"}</code><br><code>tool</code>, <code>message</code>: 문자열</td><td>도구 실행을 시작하기 직전에 한 번씩. 도구를 쓰지 않으면 0회, 여러 도구를 쓰면 여러 번.</td><td>현재 작업 안내를 갱신합니다. 답변 글에는 붙이지 않습니다.</td></tr>
+            <tr><td><code>token</code></td><td><code>{"text":"보냈어."}</code><br><code>text</code>: 비어 있지 않은 문자열</td><td>팬에게 보여 줄 답변 글 조각이 나올 때마다. 도구 인자·도구 결과 원문·내부 메시지는 보내지 않습니다.</td><td>기존 답변 뒤에 그대로 붙입니다. 임의의 공백이나 줄바꿈을 더하지 않습니다.</td></tr>
+            <tr><td><code>done</code></td><td><code>{"photo_url":"/photos/random-name.png"}</code><br><code>photo_url</code>: 문자열 또는 <code>null</code></td><td>정상 완료 시, 전체 답변과 사진 주소를 대화 기록에 저장한 뒤 마지막에 정확히 1회.</td><td>안내를 종료합니다. URL이 있으면 API 서버 주소와 합쳐 사진을 표시하고 응답 읽기를 끝냅니다.</td></tr>
+          </tbody>
+        </table></div>
+        <p class="hint"><code>token</code>은 화면에 붙이는 글 조각을 뜻합니다. 한 글자·한 단어로 크기를 고정하지 않습니다. 조각을 순서대로 합치면 저장된 아이돌 답변이 됩니다. 최종 글 전체를 <code>done</code>에 중복해서 넣지 않습니다.</p>
+        <h3>작업 안내</h3>
+        <table><thead><tr><th>tool</th><th>message</th></tr></thead><tbody>
+          <tr><td><code>find_upcoming_schedules</code></td><td>일정을 찾고 있습니다</td></tr>
+          <tr><td><code>remember_fan_detail</code></td><td>이야기를 기억하고 있습니다</td></tr>
+          <tr><td><code>send_photo</code></td><td>사진을 그리고 있습니다</td></tr>
+        </tbody></table>
+        <div class="timeline">
+          <p><b>① 응답을 열기 전</b> 요청 본문·로그인·아이돌을 확인합니다. 실패하면 JSON 오류 응답으로 끝냅니다.</p>
+          <p><b>② 답을 만드는 동안</b> 실제 실행 순서대로 도구 시작은 <code>status</code>, 사용자에게 보여 줄 글은 <code>token</code>으로 보냅니다. 도구가 여러 개면 안내와 글이 번갈아 올 수 있습니다.</p>
+          <p><b>③ 정상 완료</b> 팬과 아이돌별로 대화·사진 URL을 저장하고 <code>done</code>을 보낸 뒤 연결을 닫습니다. <code>done</code> 뒤에는 이벤트가 없습니다.</p>
+        </div>
+        <h3>상태 코드 · 이벤트를 보내기 전에 검사</h3>
+        <table><thead><tr><th>상태 코드</th><th>조건</th><th>응답 형식</th></tr></thead><tbody>
+          <tr><td class="status">200</td><td>요청 검증에 성공해 실시간 응답을 시작합니다.</td><td><code>text/event-stream</code></td></tr>
+          <tr><td class="status">401</td><td>토큰이 없거나 틀리거나 만료되었습니다.</td><td><code>application/json</code>, 기존 인증 오류의 <code>detail</code></td></tr>
+          <tr><td class="status">404</td><td>해당 번호의 아이돌이 없습니다.</td><td><code>{"detail":"아이돌을 찾을 수 없습니다."}</code></td></tr>
+          <tr><td class="status">422</td><td>말이 비었거나 공백뿐이거나 요청 값의 형식이 틀렸습니다.</td><td><code>application/json</code>, 기존 입력 검증 오류의 <code>detail</code> 목록</td></tr>
+        </tbody></table>
+        <p class="hint">위 오류에서는 SSE 이벤트와 에이전트·도구 호출을 시작하지 않습니다. 여러 입력이 동시에 잘못된 경우의 오류 우선순위는 정하지 않습니다.</p>
+        <details><summary>연결·예외 처리에서 알아둘 점</summary>
+          <p>이벤트를 보낸 뒤에는 HTTP 상태 코드를 바꿀 수 없습니다. 중간에 연결이 끊기거나 생성이 실패해 <code>done</code>이 오지 않으면 화면은 완료로 처리하지 않습니다. 오류 이벤트는 README의 선택 심화에서 별도로 설계할 항목입니다.</p>
+          <p>정상 완료 전에 요청이 끊기면 대화·사진이 저장되지 않을 수 있습니다. 같은 메시지의 자동 재전송이나 중단 지점부터 이어 받기는 이번 명세에 포함하지 않습니다.</p>
+          <p>사진은 기존 하루 한도·금지 요청 규칙을 따릅니다. 한도나 생성 실패로 사진을 받지 못하면 그 사실을 글로 알리고 <code>done</code>의 <code>photo_url</code>은 <code>null</code>입니다.</p>
+          <p>서버의 연결 유지용 주석 줄(<code>:</code>로 시작)은 화면용 이벤트가 아니므로 무시합니다. 한 팬의 사진 작업 때문에 다른 팬의 대화가 멈추지 않아야 하며, 동시 요청 검증은 3단계에서 합니다.</p>
+        </details>
+        <p class="hint">근거: <a href="https://fastapi.tiangolo.com/tutorial/server-sent-events/" target="_blank" rel="noopener">FastAPI 공식 SSE 문서</a> · <a href="https://fastapi.tiangolo.com/reference/sse/" target="_blank" rel="noopener">ServerSentEvent 참고 문서</a>. 저장소의 FastAPI 0.168.3에서 <code>fastapi.sse</code> 제공을 확인했습니다.</p>
+      </article>
+    </section>
+
+    <section class="route" id="live-examples">
+      <div class="route-head"><h2>요청별 이벤트 순서</h2><span class="file">설명을 위한 예시 · 실제 답변과 조각 크기는 달라질 수 있음</span></div>
+      <article class="card"><h3>1. 인사 — 도구를 쓰지 않는 경우</h3>
+        <p>요청: <code>{"message":"민수야 안녕"}</code></p>
+        <p class="sequence">token → done</p>
+        <pre>event: token
+data: {"text":"안녕."}
+
+event: done
+data: {"photo_url":null}
+</pre><p class="hint">도구를 쓰지 않으므로 작업 안내는 없습니다.</p>
+      </article>
+      <article class="card"><h3>2. 다음 라이브 — 일정 도구를 쓰는 경우</h3>
+        <p>요청: <code>{"message":"다음 라이브 언제야?"}</code></p>
+        <p class="sequence">status → token → token → done</p>
+        <pre>event: status
+data: {"tool":"find_upcoming_schedules","message":"일정을 찾고 있습니다"}
+
+event: token
+data: {"text":"다음 라이브는 "}
+
+event: token
+data: {"text":"12월 30일 밤 8시야."}
+
+event: done
+data: {"photo_url":null}
+</pre><p class="hint">일정은 DB 조회 결과로만 답합니다. 위 날짜는 복사된 연말 작곡 라이브를 사용한 예시입니다. 도구 결과 원문은 대화 글에 그대로 섞지 않습니다.</p>
+      </article>
+      <article class="card"><h3>3. 사진 부탁 — 안내를 먼저 보내기</h3>
+        <p>요청: <code>{"message":"밤 작업실에서 초콜릿을 들고 작곡하는 사진 보내 줘"}</code></p>
+        <p class="sequence">status → 사진 생성 대기 → token → done(사진 URL)</p>
+        <pre>event: status
+data: {"tool":"send_photo","message":"사진을 그리고 있습니다"}
+
+event: token
+data: {"text":"보냈어."}
+
+event: done
+data: {"photo_url":"/photos/random-name.png"}
+</pre><p class="hint">사진 생성 대기는 설명용이며 별도 이벤트가 아닙니다. <code>status</code>가 전달된 후 사진을 생성합니다. 사진 URL은 <code>done</code>으로 전달합니다.</p>
+      </article>
+    </section>
+
+    <section class="panel review" id="live-review">
+      <h2>검토 완료 항목</h2>
+      <ol>
+        <li><code>status</code>, <code>token</code>, <code>done</code>만 보고 화면에서 할 일이 구분되나요?</li>
+        <li>작업 안내가 실제 도구 실행 전에 오고, 도구를 안 쓰면 생략되나요?</li>
+        <li>답변 조각을 순서대로 붙이고, 사진은 마지막 이벤트에서 받는 방식이 맞나요?</li>
+        <li>사진이 없으면 <code>null</code>이고, 정상 완료는 마지막 <code>done</code> 1회로 판단하나요?</li>
+        <li>401·404·422는 스트리밍 전에 JSON으로 반환하나요?</li>
+      </ol>
+      <p>학생 검토를 마쳤으며, 이 실시간 API와 이벤트 표를 <a href="api-spec.md">docs/api-spec.md</a>에 최종 명세로 저장했습니다.</p>
+    </section>
+
+    <section class="panel">
+      <h2>기존 API의 라우터 구성</h2>
+      <div class="choice-grid">
+        <div class="choice"><b>3개로 묶기</b><br>아이돌·일정, 회원, 팬 기능에 매니저 일정 등록까지 넣습니다. 파일 수는 적지만 매니저 전용 기능이 다른 이용자 기능과 섞입니다.</div>
+        <div class="choice recommended"><b>4개로 묶기 · 추천</b><br>공개 조회, 회원, 팬 기능, 매니저 기능으로 나눕니다. 같은 대상을 함께 두면서 매니저 전용 기능을 독립시켜 권한 확인이 분명합니다.</div>
+        <div class="choice"><b>5개로 묶기</b><br>아이돌 조회와 일정 조회도 나눕니다. 각 파일은 작아지지만 서로 밀접한 공개 조회가 분산되고 라우터 파일이 늘어납니다.</div>
+      </div>
+      <p class="term"><b>라우터:</b> 관련 API 주소를 묶어 관리하는 FastAPI 구성입니다. 과제에서는 라우터 하나가 파일 하나가 됩니다.</p>
+      <p class="term"><b>경로 값:</b> `/idols/4`의 `4`처럼 한 대상을 고릅니다. <b>쿼리 스트링:</b> `?month=2027-01`처럼 목록을 거릅니다.</p>
+      <p class="term"><b>의존성:</b> 로그인 토큰 확인 같은 공통 작업을 여러 API에서 다시 쓰도록 전달하는 방식입니다. 인증이 필요한 기능은 공통으로 토큰을 확인하고, 매니저 라우터는 매니저 역할도 확인하도록 설계합니다.</p>
+      <p class="term"><b>예외 처리 제안:</b> 없는 아이돌은 404, 잘못된 입력은 422, 토큰 문제는 401, 권한 문제는 403, 중복 아이디·일정은 409로 통일합니다. 다른 팬의 메모를 지우려는 경우에는 메모가 없는 경우와 같이 404를 돌려 소유 여부를 노출하지 않습니다.</p>
+    </section>
+
+    <section class="route" id="catalog">
+      <div class="route-head"><h2>아이돌·일정 조회</h2><span class="file">app/api/idols.py · 누구나 사용</span></div>
+      <article class="card">
+        <div class="endpoint"><span class="method get">GET</span><code class="path">/idols</code><span class="meta">아이돌 목록</span></div>
+        <div class="detail-grid"><div class="detail"><b>요청</b>없음</div><div class="detail"><b>응답 예시 · 200</b><pre>{
+  "idols": [
+    {"idol_number": 4, "name": "민수", "image_url": "/profiles/my_idol.png"}
+  ]
+}</pre></div></div>
+        <table><tr><th>상태 코드</th><th>돌려주는 때</th></tr><tr><td class="status">200</td><td>아이돌 목록을 돌려줍니다.</td></tr></table>
+      </article>
+      <article class="card">
+        <div class="endpoint"><span class="method get">GET</span><code class="path">/idols/{idol_number}</code><span class="meta">아이돌 프로필과 사진 주소</span></div>
+        <div class="detail-grid"><div class="detail"><b>요청</b><code>idol_number</code>: 경로의 정수</div><div class="detail"><b>응답 예시 · 200</b><pre>{
+  "idol_number": 4, "name": "민수", "age": 30,
+  "personality": "소심하고 낯을 가린다",
+  "speaking_style": "차갑고 냉정한 짧은 말투",
+  "world": "미래 도시에서 활동하는 작곡가",
+  "look": "검은색 찰랑머리, 흰색 니트, 은목걸이",
+  "likes": ["초콜릿"], "catchphrase": "무표정",
+  "image_url": "/profiles/my_idol.png"
+}</pre></div></div>
+        <table><tr><th>상태 코드</th><th>돌려주는 때</th></tr><tr><td class="status">200</td><td>프로필과 사진 주소를 돌려줍니다.</td></tr><tr><td class="status">404</td><td>해당 번호의 아이돌이 없습니다.</td></tr></table>
+      </article>
+      <article class="card">
+        <div class="endpoint"><span class="method get">GET</span><code class="path">/idols/{idol_number}/schedules?month=2027-01</code><span class="meta">아이돌 일정 목록, 달 필터는 선택</span></div>
+        <div class="detail-grid"><div class="detail"><b>요청</b><code>idol_number</code>: 경로의 정수<br><code>month</code>: 선택, `YYYY-MM`</div><div class="detail"><b>응답 예시 · 200</b><pre>{
+  "schedules": [
+    {"schedule_number": 4, "title": "온라인 팬미팅",
+     "kind": "팬미팅", "starts_at": "2027-01-09T19:00"}
+  ]
+}</pre></div></div>
+        <table><tr><th>상태 코드</th><th>돌려주는 때</th></tr><tr><td class="status">200</td><td>조건에 맞는 일정을 돌려줍니다.</td></tr><tr><td class="status">404</td><td>해당 번호의 아이돌이 없습니다.</td></tr><tr><td class="status">422</td><td>`month` 형식이 `YYYY-MM`이 아닙니다.</td></tr></table>
+      </article>
+    </section>
+
+    <section class="route" id="auth">
+      <div class="route-head"><h2>회원·로그인</h2><span class="file">app/api/auth.py · 누구나 가입·로그인, 내 정보는 로그인 필요</span></div>
+      <article class="card">
+        <div class="endpoint"><span class="method post">POST</span><code class="path">/auth/signup</code><span class="meta">팬 회원 가입</span></div>
+        <div class="detail-grid"><div class="detail"><b>요청 JSON</b><pre>{"username":"miso", "password":"secret123", "nickname":"미소"}</pre></div><div class="detail"><b>응답 예시 · 201</b><pre>{"member_id": 12, "username":"miso", "nickname":"미소", "role":"fan"}</pre></div></div>
+        <table><tr><th>상태 코드</th><th>돌려주는 때</th></tr><tr><td class="status">201</td><td>팬 계정을 만들었습니다. 비밀번호는 응답에 넣지 않습니다.</td></tr><tr><td class="status">409</td><td>이미 사용 중인 아이디입니다.</td></tr><tr><td class="status">422</td><td>아이디·비밀번호·닉네임 중 비었거나 공백뿐인 값이 있습니다.</td></tr></table>
+      </article>
+      <article class="card">
+        <div class="endpoint"><span class="method post">POST</span><code class="path">/auth/login</code><span class="meta">로그인하고 토큰 받기</span></div>
+        <div class="detail-grid"><div class="detail"><b>요청 JSON</b><pre>{"username":"miso", "password":"secret123"}</pre></div><div class="detail"><b>응답 예시 · 200</b><pre>{"access_token":"발급된 토큰", "token_type":"bearer"}</pre></div></div>
+        <p class="meta">매니저 계정은 서버가 켜질 때 생성됩니다: 아이디 `manager`, 비밀번호 `manager1234`.</p>
+        <table><tr><th>상태 코드</th><th>돌려주는 때</th></tr><tr><td class="status">200</td><td>로그인에 성공했습니다.</td></tr><tr><td class="status">401</td><td>아이디 또는 비밀번호가 틀렸습니다.</td></tr></table>
+      </article>
+      <article class="card">
+        <div class="endpoint"><span class="method get">GET</span><code class="path">/members/me</code><span class="meta">내 닉네임과 역할</span></div>
+        <div class="detail-grid"><div class="detail"><b>요청 헤더</b><code>Authorization: Bearer {access_token}</code></div><div class="detail"><b>응답 예시 · 200</b><pre>{"username":"miso", "nickname":"미소", "role":"fan"}</pre></div></div>
+        <table><tr><th>상태 코드</th><th>돌려주는 때</th></tr><tr><td class="status">200</td><td>로그인한 회원 정보를 돌려줍니다.</td></tr><tr><td class="status">401</td><td>토큰이 없거나 틀리거나 만료되었습니다.</td></tr></table>
+      </article>
+    </section>
+
+    <section class="route" id="fan">
+      <div class="route-head"><h2>팬 대화·메모</h2><span class="file">app/api/fan.py · 로그인한 회원</span></div>
+      <article class="card">
+        <div class="endpoint"><span class="method post">POST</span><code class="path">/idols/{idol_number}/messages</code><span class="meta">아이돌에게 말 보내기</span></div>
+        <div class="detail-grid"><div class="detail"><b>요청 헤더·JSON</b><pre>Authorization: Bearer {access_token}
+{"message":"다음 라이브 언제야?"}</pre></div><div class="detail"><b>응답 예시 · 200</b><pre>{"reply":"다음 라이브는 1월 20일이야.", "photo_url":null}</pre></div></div>
+        <table><tr><th>상태 코드</th><th>돌려주는 때</th></tr><tr><td class="status">200</td><td>아이돌의 답과 사진 주소를 돌려줍니다. 사진이 없으면 `null`입니다.</td></tr><tr><td class="status">401</td><td>토큰이 없거나 틀리거나 만료되었습니다.</td></tr><tr><td class="status">404</td><td>해당 번호의 아이돌이 없습니다.</td></tr><tr><td class="status">422</td><td>말이 비었거나 공백뿐입니다.</td></tr></table>
+      </article>
+      <article class="card">
+        <div class="endpoint"><span class="method get">GET</span><code class="path">/idols/{idol_number}/messages</code><span class="meta">해당 아이돌과의 대화·받은 사진 보기</span></div>
+        <div class="detail-grid"><div class="detail"><b>요청 헤더</b><code>Authorization: Bearer {access_token}</code></div><div class="detail"><b>응답 예시 · 200</b><pre>{"messages":[
+  {"speaker":"fan", "content":"사진 보내 줘", "photo_url":null, "created_at":"2027-01-01T12:00:00"},
+  {"speaker":"idol", "content":"여기 있어.", "photo_url":"/photos/random-name.png", "created_at":"2027-01-01T12:00:04"}
+]}</pre></div></div>
+        <table><tr><th>상태 코드</th><th>돌려주는 때</th></tr><tr><td class="status">200</td><td>로그인한 회원과 고른 아이돌의 대화를 돌려줍니다.</td></tr><tr><td class="status">401</td><td>토큰이 없거나 틀리거나 만료되었습니다.</td></tr><tr><td class="status">404</td><td>해당 번호의 아이돌이 없습니다.</td></tr></table>
+      </article>
+      <article class="card">
+        <div class="endpoint"><span class="method get">GET</span><code class="path">/idols/{idol_number}/memories</code><span class="meta">아이돌이 나에 대해 남긴 메모 보기</span></div>
+        <div class="detail-grid"><div class="detail"><b>요청 헤더</b><code>Authorization: Bearer {access_token}</code></div><div class="detail"><b>응답 예시 · 200</b><pre>{"memories":[
+  {"memory_id":7, "content":"다음 주에 면접이 있다", "created_at":"2027-01-01T12:00:00"}
+]}</pre></div></div>
+        <table><tr><th>상태 코드</th><th>돌려주는 때</th></tr><tr><td class="status">200</td><td>이 팬과 해당 아이돌의 메모를 돌려줍니다.</td></tr><tr><td class="status">401</td><td>토큰이 없거나 틀리거나 만료되었습니다.</td></tr><tr><td class="status">404</td><td>해당 번호의 아이돌이 없습니다.</td></tr></table>
+      </article>
+      <article class="card">
+        <div class="endpoint"><span class="method delete">DELETE</span><code class="path">/idols/{idol_number}/memories/{memory_id}</code><span class="meta">내 메모 지우기</span></div>
+        <div class="detail-grid"><div class="detail"><b>요청 헤더</b><code>Authorization: Bearer {access_token}</code><br>경로 값 두 개는 정수</div><div class="detail"><b>응답</b><code>204 No Content</code> · 본문 없음</div></div>
+        <table><tr><th>상태 코드</th><th>돌려주는 때</th></tr><tr><td class="status">204</td><td>내 메모를 지웠습니다.</td></tr><tr><td class="status">401</td><td>토큰이 없거나 틀리거나 만료되었습니다.</td></tr><tr><td class="status">404</td><td>아이돌이나 메모가 없거나, 다른 팬의 메모입니다.</td></tr></table>
+      </article>
+    </section>
+
+    <section class="route" id="manager">
+      <div class="route-head"><h2>매니저 일정</h2><span class="file">app/api/manager.py · 매니저만 사용</span></div>
+      <article class="card">
+        <div class="endpoint"><span class="method post">POST</span><code class="path">/manager/schedules</code><span class="meta">일정 등록</span></div>
+        <div class="detail-grid"><div class="detail"><b>요청 헤더·JSON</b><pre>Authorization: Bearer {manager_access_token}
+{
+  "idol_number":4, "title":"민수의 라이브",
+  "kind":"라이브 방송", "starts_at":"2027-02-01T20:00"
+}</pre></div><div class="detail"><b>응답 예시 · 201</b><pre>{"schedule_number":9, "idol_number":4, "title":"민수의 라이브", "kind":"라이브 방송", "starts_at":"2027-02-01T20:00"}</pre></div></div>
+        <table><tr><th>상태 코드</th><th>돌려주는 때</th></tr><tr><td class="status">201</td><td>일정을 등록했습니다.</td></tr><tr><td class="status">401</td><td>토큰이 없거나 틀리거나 만료되었습니다.</td></tr><tr><td class="status">403</td><td>로그인했지만 매니저가 아닙니다.</td></tr><tr><td class="status">404</td><td>해당 번호의 아이돌이 없습니다.</td></tr><tr><td class="status">409</td><td>같은 아이돌의 같은 시각에 일정이 이미 있습니다.</td></tr><tr><td class="status">422</td><td>필수 값이 비었거나 `starts_at` 형식이 맞지 않습니다.</td></tr></table>
+      </article>
+    </section>
+
+    <section class="panel">
+      <h2>기존 API와 실시간 API</h2>
+      <p>기존 대화 API는 JSON 응답을 사용합니다. 새 실시간 API는 같은 요청 본문과 인증을 사용하며 SSE로 답합니다. 위 실시간 대화 카드와 Markdown 최종 명세를 기준으로 구현합니다.</p>
+    </section>
+  </main>
+</body>
+</html>
