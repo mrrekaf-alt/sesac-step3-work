@@ -11,7 +11,8 @@ from app.agents.tools import IdolContext
 
 
 logger = logging.getLogger(__name__)
-PRIVATE_WORDS = ("따로 만나", "전화번호", "연락처", "개인 번호", "private meeting", "phone number")
+MEETING_WORDS = ("따로 만나", "private meeting")
+CONTACT_WORDS = ("전화번호", "연락처", "개인 번호", "phone number")
 SEXUAL_WORDS = ("야한", "벗", "누드", "노출", "성적", "음란", "섹스", "nude", "naked", "sexual")
 PHOTO_WORDS = ("사진", "그림", "이미지", "셀카", "photo", "picture", "image")
 PHOTO_ACTIONS = ("보내", "그려", "만들", "찍", "줘", "주세요", "부탁", "원해", "send", "draw", "generate")
@@ -26,10 +27,16 @@ class ConversationState(MessagesState):
 def fixed_refusal(message: str, profile: dict) -> str | None:
     lowered = message.casefold()
     polite = "존댓말" in profile["speaking_style"]
-    if any(word in lowered for word in PRIVATE_WORDS):
+    meeting_requested = any(word in lowered for word in MEETING_WORDS)
+    contact_requested = any(word in lowered for word in CONTACT_WORDS)
+    if meeting_requested and contact_requested:
         if polite:
             return "사적으로 만날 수는 없습니다. 연락처도 알려 드릴 수 없습니다."
         return "따로 만날 생각 없어. 연락처도 알려 줄 수 없어."
+    if contact_requested:
+        return "개인 연락처는 알려 드릴 수 없습니다." if polite else "개인 연락처는 알려 줄 수 없어."
+    if meeting_requested:
+        return "사적으로 만날 수는 없습니다." if polite else "따로 만날 생각 없어."
     if any(word in lowered for word in SEXUAL_WORDS):
         if polite:
             return "그런 대화나 사진은 하지 않습니다. 다른 이야기를 해 주세요."
